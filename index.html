@@ -1,0 +1,347 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Crying Character Simulator</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: linear-gradient(135deg, #15152e, #35356b);
+  color: white;
+  font-family: Arial, sans-serif;
+  text-align: center;
+}
+
+h1 {
+  margin-top: 22px;
+  color: #ffd76a;
+}
+
+p {
+  color: #ddd;
+}
+
+.game {
+  position: relative;
+  width: min(95vw, 420px);
+  margin: 20px auto;
+  overflow: hidden;
+  border: 3px solid #ffd76a;
+  border-radius: 20px;
+  background: white;
+}
+
+.character {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.touch {
+  position: absolute;
+  border: 2px dashed transparent;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+}
+
+.touch:hover {
+  border-color: #ffca28;
+  background: #ffca2820;
+}
+
+.nose { left: 50%; top: 35%; width: 17%; height: 8%; }
+.hand { left: 26%; top: 83%; width: 28%; height: 10%; }
+.belly { left: 52%; top: 62%; width: 38%; height: 17%; }
+.mouth { left: 50%; top: 41%; width: 25%; height: 7%; }
+.legs { left: 50%; top: 96%; width: 80%; height: 7%; }
+.body { left: 50%; top: 55%; width: 80%; height: 25%; }
+
+.controls {
+  max-width: 450px;
+  margin: 20px auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px;
+}
+
+button {
+  padding: 13px 17px;
+  border: none;
+  border-radius: 12px;
+  background: #ffd76a;
+  color: #222;
+  font-size: 15px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #ff9f43;
+}
+
+#message {
+  font-size: 20px;
+  min-height: 35px;
+  color: #ffd76a;
+}
+
+.tear {
+  position: absolute;
+  font-size: 30px;
+  animation: fall 1s infinite;
+  pointer-events: none;
+  display: none;
+}
+
+.tear1 { left: 37%; top: 37%; }
+.tear2 { left: 59%; top: 37%; animation-delay: .4s; }
+
+@keyframes fall {
+  0% { transform: translateY(0); opacity: 1; }
+  100% { transform: translateY(65px); opacity: 0; }
+}
+
+.shake {
+  animation: shake .15s infinite;
+}
+
+@keyframes shake {
+  0% { transform: translateX(-4px); }
+  50% { transform: translateX(4px); }
+  100% { transform: translateX(-4px); }
+}
+
+footer {
+  padding: 20px;
+  color: #aaa;
+}
+</style>
+</head>
+
+<body>
+
+<h1>😭 Crying Character Simulator</h1>
+<p>Touch different body parts and see the reactions!</p>
+
+<div class="game" id="game">
+
+  <img src="character.webp" class="character" id="character"
+       alt="Interactive character">
+
+  <div class="tear tear1" id="tear1">💧</div>
+  <div class="tear tear2" id="tear2">💧</div>
+
+  <button class="touch nose" onclick="cry()"
+          aria-label="Touch nose"></button>
+
+  <button class="touch hand" onclick="sing()"
+          aria-label="Touch hand"></button>
+
+  <button class="touch belly" onclick="belly()"
+          aria-label="Touch belly"></button>
+
+  <button class="touch mouth" onclick="mouth()"
+          aria-label="Touch mouth"></button>
+
+  <button class="touch legs" onclick="legs()"
+          aria-label="Touch legs"></button>
+
+  <button class="touch body" onclick="bodyReaction()"
+          aria-label="Touch body"></button>
+
+</div>
+
+<h2 id="message">Hello! Touch my nose or hand!</h2>
+
+<div class="controls">
+  <button onclick="cry()">👃 Nose</button>
+  <button onclick="sing()">🎵 Sing</button>
+  <button onclick="belly()">😂 Belly</button>
+  <button onclick="mouth()">👄 Mouth</button>
+  <button onclick="legs()">🦵 Legs</button>
+  <button onclick="bodyReaction()">🧍 Body</button>
+  <button onclick="stopAll()">⏹ STOP</button>
+</div>
+
+<footer>
+  Interactive Character Simulator
+</footer>
+
+<script>
+let audioContext;
+let activeTimers = [];
+let singing = false;
+
+function audio() {
+  if (!audioContext) {
+    audioContext = new (window.AudioContext ||
+                        window.webkitAudioContext)();
+  }
+
+  if (audioContext.state === "suspended") {
+    audioContext.resume();
+  }
+
+  return audioContext;
+}
+
+function sound(freq, duration, type = "sine") {
+  const ctx = audio();
+
+  const oscillator = ctx.createOscillator();
+  const gain = ctx.createGain();
+
+  oscillator.type = type;
+  oscillator.frequency.value = freq;
+
+  gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(
+    0.15, ctx.currentTime + 0.03
+  );
+  gain.gain.exponentialRampToValueAtTime(
+    0.0001, ctx.currentTime + duration
+  );
+
+  oscillator.connect(gain);
+  gain.connect(ctx.destination);
+
+  oscillator.start();
+  oscillator.stop(ctx.currentTime + duration);
+}
+
+function say(text) {
+  if (!("speechSynthesis" in window)) return;
+
+  speechSynthesis.cancel();
+
+  let speech = new SpeechSynthesisUtterance(text);
+  speech.pitch = 1.5;
+  speech.rate = 1;
+  speech.volume = 1;
+
+  speechSynthesis.speak(speech);
+}
+
+function message(text) {
+  document.getElementById("message").textContent = text;
+}
+
+function shakeCharacter() {
+  document.getElementById("game").classList.add("shake");
+}
+
+function removeShake() {
+  document.getElementById("game").classList.remove("shake");
+}
+
+function showTears() {
+  document.getElementById("tear1").style.display = "block";
+  document.getElementById("tear2").style.display = "block";
+}
+
+function hideTears() {
+  document.getElementById("tear1").style.display = "none";
+  document.getElementById("tear2").style.display = "none";
+}
+
+// NOSE: Crying
+function cry() {
+  stopAll();
+  message("😭 BOOO HOOOO! Why did you touch my nose?");
+  showTears();
+  shakeCharacter();
+
+  say("Boo hoo hoo! I am crying! Waaah!");
+
+  sound(300, 0.4);
+  setTimeout(() => sound(220, 0.5), 400);
+  setTimeout(() => sound(160, 0.7), 900);
+}
+
+// HAND: Original singing tune
+function sing() {
+  stopAll();
+  singing = true;
+  hideTears();
+  message("🎵 I am singing! La la la!");
+
+  say("La la la! Oh my! La la la! What a day!");
+
+  const notes = [392, 440, 523, 440, 392, 330, 392, 523];
+
+  notes.forEach((note, index) => {
+    let timer = setTimeout(() => {
+      if (singing) sound(note, 0.35);
+    }, index * 450);
+
+    activeTimers.push(timer);
+  });
+}
+
+// BELLY
+function belly() {
+  stopAll();
+  message("😂 OHH! My belly! Hahaha!");
+  sound(180, 0.3);
+  say("Hahaha! That tickles!");
+}
+
+// MOUTH
+function mouth() {
+  stopAll();
+  message("😮 AAAAA! What are you doing?");
+  say("Aaaaa! Oh my goodness!");
+  sound(500, 0.4, "triangle");
+}
+
+// LEGS
+function legs() {
+  stopAll();
+  message("🦵 My legs are dancing!");
+  shakeCharacter();
+
+  sound(250, 0.2);
+  setTimeout(() => sound(350, 0.2), 250);
+  setTimeout(() => sound(250, 0.2), 500);
+}
+
+// BODY
+function bodyReaction() {
+  stopAll();
+  message("😭 Waaah! I am shaking!");
+  showTears();
+  shakeCharacter();
+
+  say("Oh no! I am crying again!");
+}
+
+// STOP EVERYTHING
+function stopAll() {
+  singing = false;
+
+  activeTimers.forEach(clearTimeout);
+  activeTimers = [];
+
+  if ("speechSynthesis" in window) {
+    speechSynthesis.cancel();
+  }
+
+  hideTears();
+  removeShake();
+  message("😐 I am quiet now!");
+}
+</script>
+
+</body>
+</html>
